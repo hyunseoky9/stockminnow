@@ -113,6 +113,37 @@ def _load_context(name):
     return pd.read_csv(path)
 
 
+def _histogram_grid(data, ctx, prefix, extras):
+    """3x3 grid: row 1 Oct+Nov CPUE by reach, row 2 September CPUE by reach, row 3 other inputs.
+    extras: list of (values, input value, title, xlabel, color)."""
+    fig, axs = plt.subplots(3, 3, figsize=(18, 14))
+    for row, (period, label) in enumerate([('ON', 'last Oct + Nov'), ('SEP', 'September')]):
+        col = 'on' if period == 'ON' else 'sep'
+        for i, (key, name, idx) in enumerate(REACHES):
+            ax = axs[row, i]
+            ax.hist(np.log10(ctx[f'cpue_{col}_{idx}'] + 1), bins=30, color='skyblue', edgecolor='black')
+            ax.axvline(x=np.log10(data[f'{prefix}-cpue-{period}-{key}'] + 1), color='red', linestyle='--',
+                       label='Current Input CPUE', linewidth=2)
+            ax.set_title(f'{name}: {label} CPUE', fontsize=15)
+            ax.set_xlabel(f'Log10(1 + CPUE) ({label})', fontsize=13)
+            ax.set_ylabel('Frequency', fontsize=13)
+            ax.legend(loc='upper right')
+    for j in range(3):
+        ax = axs[2, j]
+        if j < len(extras):
+            values, current, title, xlabel, color = extras[j]
+            ax.hist(values, bins=30, color=color, edgecolor='black')
+            ax.axvline(x=current, color='red', linestyle='--', label='Current Input', linewidth=2)
+            ax.set_title(title, fontsize=15)
+            ax.set_xlabel(xlabel, fontsize=13)
+            ax.set_ylabel('Frequency', fontsize=13)
+            ax.legend(loc='upper right')
+        else:
+            ax.set_visible(False)
+    plt.tight_layout()
+    return _fig_to_data_uri(fig)
+
+
 def _production_figures(data, ctx, flow_kaf):
     """Spring (production) context figures. Inputs and simulation data are CPUE (fish per 100 m^2)."""
     on = np.array([data[f'prod-cpue-ON-{r}'] for r, _, _ in REACHES], dtype=float)
@@ -144,40 +175,19 @@ def _production_figures(data, ctx, flow_kaf):
     plt.tight_layout()
     plot_uri = _fig_to_data_uri(fig)
 
-    fig2, axs = plt.subplots(2, 2, figsize=(16, 10))
-    axs = axs.flatten()
-    for i, (key, name, idx) in enumerate(REACHES):
-        axs[i].hist(np.log10(ctx[f'cpue_on_{idx}'] + 1), bins=30, color='skyblue', edgecolor='black')
-        axs[i].axvline(x=np.log10(data[f'prod-cpue-ON-{key}'] + 1), color='red', linestyle='--',
-                       label='Current Input CPUE', linewidth=2)
-        axs[i].set_title(f'CPUE Distribution for {name}', fontsize=16)
-        axs[i].set_xlabel('Log10(1 + CPUE) (last Oct + Nov)', fontsize=14)
-        axs[i].set_ylabel('Frequency', fontsize=14)
-        axs[i].legend(loc='upper right')
-    axs[3].hist(ctx['flow_kaf'], bins=30, color='lightgreen', edgecolor='black')
-    axs[3].axvline(x=flow_kaf, color='red', linestyle='--', label='Current Input Flow', linewidth=2)
-    axs[3].set_title('Spring Flow Distribution', fontsize=16)
-    axs[3].set_xlabel('Forecasted Spring Flow (KAF)', fontsize=14)
-    axs[3].set_ylabel('Frequency', fontsize=14)
-    axs[3].legend(loc='upper right')
-    plt.tight_layout()
-    return plot_uri, _fig_to_data_uri(fig2)
+    hist_uri = _histogram_grid(data, ctx, 'prod', [
+        (ctx['flow_kaf'], flow_kaf, 'Spring Flow Distribution', 'Forecasted Spring Flow (KAF)', 'lightgreen')])
+    return plot_uri, hist_uri
 
 
 def _distribution_figures(data, ctx, recommended):
     """Fall (distribution) context: ternary data for the browser and September CPUE histograms."""
     ternary_points = {'a': ctx['stock_a'].tolist(), 'b': ctx['stock_i'].tolist(), 'c': ctx['stock_s'].tolist()}
-    fig, axs = plt.subplots(1, 3, figsize=(20, 8))
-    for i, (key, name, idx) in enumerate(REACHES):
-        axs[i].hist(np.log10(ctx[f'cpue_sep_{idx}'] + 1), bins=30, color='skyblue', edgecolor='black')
-        axs[i].axvline(x=np.log10(data[f'dist-cpue-SEP-{key}'] + 1), color='red', linestyle='--',
-                       label='Current Input CPUE', linewidth=2)
-        axs[i].set_title(f'CPUE Distribution for {name}', fontsize=16)
-        axs[i].set_xlabel('Log10(1 + CPUE) (September)', fontsize=14)
-        axs[i].set_ylabel('Frequency', fontsize=14)
-        axs[i].legend(loc='upper right')
-    plt.tight_layout()
-    return ternary_points, _fig_to_data_uri(fig)
+    hist_uri = _histogram_grid(data, ctx, 'dist', [
+        (ctx['flow_kaf'], data['dist-spring-flow'], 'Spring Flow Distribution', 'Observed Spring Flow (KAF)', 'lightgreen'),
+        (ctx['Nh'], data['dist-hatchery-production'], 'Hatchery Production Distribution',
+         'Fish ready to be stocked', 'plum')])
+    return ternary_points, hist_uri
 
 
 @app.route('/get-rl-recommendations', methods=['POST'])
