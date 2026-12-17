@@ -338,7 +338,7 @@
                             <h2 class="section-title">Monitoring Information</h2>
                             
                             <div class="category-header">Catch per unit effort (CPUE, fish per 100 m²) in last September by reach:</div>
-                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites), &times; 100.</div>
+                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites), &times; 100.<br><em>Example: for a production decision in April <span data-year="0"></span>, use September <span data-year="-1"></span> monitoring data.</em></div>
                             
                             <div class="sub-input-group">
                                 <label class="sub-input-label">Angostura:</label>
@@ -356,7 +356,7 @@
                             </div>
                             
                             <div class="category-header">Catch per unit effort (CPUE, fish per 100 m²) in last October and November combined, by reach:</div>
-                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites and both months), &times; 100. Do not average monthly or site-level CPUE values.</div>
+                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites and both months), &times; 100. Do not average monthly or site-level CPUE values.<br><em>Example: for a production decision in April <span data-year="0"></span>, use October and November <span data-year="-1"></span> monitoring data.</em></div>
                             
                             <div class="sub-input-group">
                                 <label class="sub-input-label">Angostura:</label>
@@ -413,7 +413,7 @@
                         <div class="input-section">
                             <h2 class="section-title">Monitoring Information</h2>
                             <div class="category-header">Catch per unit effort (CPUE, fish per 100 m²) in last October and November combined, by reach:</div>
-                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites and both months), &times; 100. Do not average monthly or site-level CPUE values.</div>
+                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites and both months), &times; 100. Do not average monthly or site-level CPUE values.<br><em>Example: for a distribution decision in <span data-year="0"></span>, use October and November <span data-year="-1"></span> monitoring data.</em></div>
                             
                             <div class="sub-input-group">
                                 <label class="sub-input-label">Angostura:</label>
@@ -431,7 +431,7 @@
                             </div>
 
                             <div class="category-header">Catch per unit effort (CPUE, fish per 100 m²) in this September by reach:</div>
-                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites), &times; 100.</div>
+                            <div style="font-size: 12px; color: #6b7280; margin: -2px 0 10px 0; line-height: 1.4;">Calculate for each reach as total catch &divide; total effort (summed over all sites), &times; 100.<br><em>Example: for a distribution decision in <span data-year="0"></span>, use September <span data-year="0"></span> monitoring data.</em></div>
                             
                             <div class="sub-input-group">
                                 <label class="sub-input-label">Angostura:</label>
@@ -489,6 +489,12 @@
     </div>
 
     <script>
+
+        // Fill in example years relative to the current year
+        document.querySelectorAll('span[data-year]').forEach(el => {
+            el.textContent = new Date().getFullYear() + parseInt(el.dataset.year, 10);
+        });
+
         // Tab functionality
         function switchTab(evt, tabName) {
             // Hide all tab contents
