@@ -11,14 +11,12 @@ import matplotlib.pyplot as plt
 import matplotlib
 import torch
 matplotlib.use('Agg')  # Use non-interactive backend
-import plotly.express as px
-import plotly.graph_objects as go
-import plotly.io as pio
 import json
 import datetime
 import pickle
 import base64
 import io
+import gc
 
 # Fix OpenMP duplicate library issue
 os.environ['KMP_DUPLICATE_LIB_OK'] = 'TRUE'
@@ -103,8 +101,10 @@ KAF_TO_M3 = 1233481.84
 
 def _fig_to_data_uri(fig):
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=110, bbox_inches='tight')
+    fig.clf()
     plt.close(fig)
+    gc.collect()  # keep memory low on the 512 MB Render free instance
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode('utf-8')
 
 
@@ -129,7 +129,7 @@ def _production_figures(data, ctx, flow_kaf):
     ax1.set_ylabel('Log10(1 + mean reach CPUE)\nlast Oct + Nov', fontsize=16)
     ax1.set_title('Production Decisions on\nFlow and Mean CPUE space', fontsize=18)
     ax1.scatter(flow_kaf, mean_cpue, c='red', s=50, label='Current Data Point')
-    ax1.legend()
+    ax1.legend(loc='upper right')
 
     sc2 = ax2.scatter(sim_mean, sim_min, c=ctx['production'], cmap='viridis', s=5, vmin=0, vmax=1)
     cbar2 = plt.colorbar(sc2, ax=ax2)
@@ -139,7 +139,7 @@ def _production_figures(data, ctx, flow_kaf):
     ax2.set_ylabel('Log10(1 + minimum reach CPUE)\nlast Oct + Nov', fontsize=16)
     ax2.set_title('Production Decisions on\nMean CPUE and Minimum Local CPUE space', fontsize=18)
     ax2.scatter(mean_cpue, min_cpue, c='red', s=50, label='Current Data Point')
-    ax2.legend()
+    ax2.legend(loc='upper right')
     ax2.tick_params(axis='both', which='major', labelsize=14)
     plt.tight_layout()
     plot_uri = _fig_to_data_uri(fig)
@@ -153,13 +153,13 @@ def _production_figures(data, ctx, flow_kaf):
         axs[i].set_title(f'CPUE Distribution for {name}', fontsize=16)
         axs[i].set_xlabel('Log10(1 + CPUE) (last Oct + Nov)', fontsize=14)
         axs[i].set_ylabel('Frequency', fontsize=14)
-        axs[i].legend()
+        axs[i].legend(loc='upper right')
     axs[3].hist(ctx['flow_kaf'], bins=30, color='lightgreen', edgecolor='black')
     axs[3].axvline(x=flow_kaf, color='red', linestyle='--', label='Current Input Flow', linewidth=2)
     axs[3].set_title('Spring Flow Distribution', fontsize=16)
     axs[3].set_xlabel('Forecasted Spring Flow (KAF)', fontsize=14)
     axs[3].set_ylabel('Frequency', fontsize=14)
-    axs[3].legend()
+    axs[3].legend(loc='upper right')
     plt.tight_layout()
     return plot_uri, _fig_to_data_uri(fig2)
 
@@ -175,7 +175,7 @@ def _distribution_figures(data, ctx, recommended):
         axs[i].set_title(f'CPUE Distribution for {name}', fontsize=16)
         axs[i].set_xlabel('Log10(1 + CPUE) (September)', fontsize=14)
         axs[i].set_ylabel('Frequency', fontsize=14)
-        axs[i].legend()
+        axs[i].legend(loc='upper right')
     plt.tight_layout()
     return ternary_points, _fig_to_data_uri(fig)
 
