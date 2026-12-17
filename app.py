@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib
-import torch
 matplotlib.use('Agg')  # Use non-interactive backend
 import json
 import datetime
@@ -30,34 +29,42 @@ RL_MODEL_DIR = BASE_DIR / 'src' / 'RL_model'
 if str(RL_MODEL_DIR) not in sys.path:
     sys.path.insert(0, str(RL_MODEL_DIR))
 
-MODEL_PATH = RL_MODEL_DIR / f'seed{MODEL_SEED}_paramset{MODEL_PARAMSET}' / 'bestPolicyNetwork_Hatchery3.3.7_par0_dis-1_TD3.pt'
-RMS_PATH = RL_MODEL_DIR / f'seed{MODEL_SEED}_paramset{MODEL_PARAMSET}' / 'rms_Hatchery3.3.7_par0_dis-1_TD3.pkl'
+PARAMS_PATH = RL_MODEL_DIR / f'seed{MODEL_SEED}_paramset{MODEL_PARAMSET}' / 'model_params.npz'
 
 
 @lru_cache(maxsize=1)
-def get_model_and_rms():
-    """Load and cache the TD3 model and RMS normalizer once per process.
+def get_model_params():
+    """Load the policy weights + normalization constants once per process.
 
-    This avoids repeated heavy imports and unpickling on every request,
-    which is critical for constrained environments like Render Free.
+    The policy is a small MLP; its weights were exported with scripts/export_model_weights.py so the
+    server runs it in plain numpy (PyTorch alone would use ~300 MB, too much for Render Free).
     """
-    import pickle
+    if not PARAMS_PATH.exists():
+        raise FileNotFoundError(f"Model parameters not found at {PARAMS_PATH}")
+    with np.load(PARAMS_PATH) as f:
+        params = {k: f[k] for k in f.files}
+    print(f"Loaded model parameters from: {PARAMS_PATH}")
+    return params
 
-    if not MODEL_PATH.exists():
-        raise FileNotFoundError(f"RL model not found at {MODEL_PATH}")
-    if not RMS_PATH.exists():
-        raise FileNotFoundError(f"Standardization file not found at {RMS_PATH}")
 
-    print(f"Loading RL model from: {MODEL_PATH}")
-    model = torch.load(str(MODEL_PATH), map_location='cpu', weights_only=False)
-    model.eval()
+def policy_action(state_vector):
+    """Normalize the 9-element state, run the policy MLP and return the 4 action values.
 
-    print(f"Loading RMS normalization data from: {RMS_PATH}")
-    with open(RMS_PATH, 'rb') as f:
-        rms = pickle.load(f)
-
-    print("Model and RMS loaded and cached successfully")
-    return model, rms
+    Output: [production fraction (sigmoid), 3 stocking proportions (softmax)].
+    """
+    p = get_model_params()
+    y = np.asarray(state_vector, dtype=np.float32).copy()
+    y[:-1] = (y[:-1] - p['mean'][:-1]) / np.sqrt(p['var'][:-1] + 1e-8)  # the season flag is not normalized
+    n = int(p['n_layers'])
+    for i in range(n):
+        y = p[f'W{i}'] @ y + p[f'b{i}']
+        if i < n - 1:
+            y = np.maximum(y, 0)
+    out = np.empty(4, dtype=np.float64)
+    out[0] = 1.0 / (1.0 + np.exp(-y[0]))
+    e = np.exp(y[1:] - np.max(y[1:]))
+    out[1:] = e / e.sum()
+    return out
 
 
 app = Flask(__name__)
@@ -222,10 +229,7 @@ def get_rl_recommendations():
             nh, t = np.log(data['dist-hatchery-production'] + 1), 1   # fall
         state_vector = np.array(log_on + log_sep + [nh, log_flow, t])
 
-        model, rms = get_model_and_rms()
-        state_tensor = torch.FloatTensor(rms.normalize(state_vector)).unsqueeze(0)
-        with torch.no_grad():
-            action = model(state_tensor).squeeze().numpy()
+        action = policy_action(state_vector)
         if len(action) != 4:
             raise ValueError(f"Expected 4 action values, got {len(action)}")
         prod_recomm = action[0]
