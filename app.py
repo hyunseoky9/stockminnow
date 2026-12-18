@@ -191,9 +191,7 @@ def _distribution_figures(data, ctx, recommended):
     """Fall (distribution) context: ternary data for the browser and September CPUE histograms."""
     ternary_points = {'a': ctx['stock_a'].tolist(), 'b': ctx['stock_i'].tolist(), 'c': ctx['stock_s'].tolist()}
     hist_uri = _histogram_grid(data, ctx, 'dist', [
-        (ctx['flow_kaf'], data['dist-spring-flow'], 'Spring Flow Distribution', 'Observed Spring Flow (KAF)', 'lightgreen'),
-        (ctx['Nh'], data['dist-hatchery-production'], 'Hatchery Production Distribution',
-         'Fish ready to be stocked', 'plum')])
+        (ctx['flow_kaf'], data['dist-spring-flow'], 'Spring Flow Distribution', 'Observed Spring Flow (KAF)', 'lightgreen')])
     return ternary_points, hist_uri
 
 
